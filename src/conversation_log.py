@@ -13,6 +13,7 @@ def save_turn(session_id, turn, question, result, seconds):
         "turn": turn,
         "time": datetime.now().isoformat(timespec="seconds"),
         "condition": result["condition"],
+        "gate": result["decision"],
         "question": question,
         "search_query": result["query"],
         "hits": [

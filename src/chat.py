@@ -22,7 +22,8 @@ while True:
         continue
 
     result = respond(question, history, CONDITION)
-    print(f"\n   (search query: {result['query']})")
+    decision = result["decision"]
+    print(f"\n   (gate: {decision['type']}, program: {decision['program']}, search query: {result['query']})")
     if result["reply"] != result["original_reply"]:
         print(f"\n   (original answer: {result['original_reply']})")
     print(f"\nStudyBot: {result['reply']}")

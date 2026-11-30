@@ -4,8 +4,11 @@ import sys
 
 from config import CHAT_MODEL, get_client
 from search import search
+from gate import decide
 
 MAX_HISTORY = 6   # how many earlier messages the LLM sees (3 questions + 3 answers)
+PROGRAM_HITS = 7  # questions about one program: chunks from that program's page ...
+PAGE_HITS = 3     # ... plus chunks from general TU pages (e.g. studying abroad, applying)
 PROGRAMS_DB = "data/processed/programs.db"
 LIST_URL = "https://www.tu.berlin/en/studying/study-programs/all-programs-offered"
 
@@ -19,7 +22,7 @@ Rules:
    Never invent facts, numbers, dates or links.
 3. Answer in the same language as the question, even if the sources are in another language.
 4. Keep the answer short and clear: usually 2 to 5 sentences, or a short list.
-5. End with the sources you used, as a list of links in this form:
+5. End with the sources you really used for your answer (not every source you were given), as a list of links in this form:
    Sources:
    - [title of the page](url)
    If you could not find the answer, leave out the sources list.
@@ -30,7 +33,9 @@ Rules:
    advice: suggest programs that fit their interests or goals (use the descriptions in the overview),
    compare options, point out what they should consider or do next, and suggest whom to contact
    (for example the Academic Advising Service). You may reason and combine information, but every fact
-   must come from the sources. If nothing fits, say so honestly and suggest alternatives."""
+   must come from the sources. If nothing fits, say so honestly and suggest alternatives.
+8. If the conversation is about one specific study program, answer only for that program.
+   Do not list or compare other programs unless the user asks for them."""
 
 REWRITE_PROMPT = """You turn the user's latest message into a search query for the TU Berlin website.
 - Use the conversation so far to make the query complete: replace words like "it", "this program"
@@ -119,14 +124,28 @@ def degrade(question, reply, condition):
     response = client.chat.completions.create(model=CHAT_MODEL, messages=messages, temperature=0.2)
     return response.choices[0].message.content.strip()
 
+def find_sources(decision):
+    """Search in the right place, depending on the gate's decision."""
+    query = decision["query"]
+    if decision["type"] == "program":
+        program_hits = search(query, k=PROGRAM_HITS, where={"title": decision["program"]})
+        page_hits = search(query, k=PAGE_HITS, where={"type": "page"})
+        return program_hits + page_hits
+    return search(query)
 
 def respond(question, history, condition="normal"):
-    """One chatbot turn: rewrite, search, answer, and (for the study) maybe degrade the answer."""
-    query = rewrite_question(question, history)
-    hits = search(query)
-    original_reply = answer(question, hits, history)
+    """One chatbot turn: the gate decides, then search, answer, and (for the study) maybe degrade the answer."""
+    decision = decide(question, history)
+    if decision["type"] in ["unclear", "off_topic"]:
+        reply = decision["reply"]
+        return {"decision": decision, "query": decision["query"], "hits": [],
+                "original_reply": reply, "reply": reply, "condition": condition}
+    hits = find_sources(decision)
+    overview = OVERVIEW_WITH_DESCRIPTIONS if decision["type"] == "recommendation" else OVERVIEW
+    original_reply = answer(question, hits, history, overview=overview)
     reply = degrade(question, original_reply, condition)
-    return {"query": query, "hits": hits, "original_reply": original_reply, "reply": reply, "condition": condition}
+    return {"decision": decision, "query": decision["query"], "hits": hits,
+            "original_reply": original_reply, "reply": reply, "condition": condition}
 
 
 if __name__ == "__main__":

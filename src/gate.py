@@ -41,7 +41,8 @@ Return only a JSON object with these fields:
              reword it. For all other types: null.
 - "query": a complete search query in English. Use the conversation to fill in missing information,
            and translate German program names into their English names.
-- "reply": only for "unclear" and "off_topic": a short, friendly reply in the user's language.
+- "reply": only for "unclear" and "off_topic": a short, friendly reply in the same language as the
+           latest message (an English message gets an English reply, a German one a German reply).
            For "unclear", ask for the missing information. Otherwise null.
 
 Study programs at TU Berlin:

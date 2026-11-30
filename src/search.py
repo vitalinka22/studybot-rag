@@ -10,9 +10,11 @@ CHROMA_DIR = "data/chroma"
 collection = chromadb.PersistentClient(path=CHROMA_DIR).get_collection("chunks")
 
 
-def search(question, k=10):
-    """Return the k chunks whose meaning is closest to the question."""
-    result = collection.query(query_embeddings=[embed_question(question)], n_results=k)
+def search(question, k=10, where=None):
+    """Return the k chunks whose meaning is closest to the question.
+    where (optional) is a filter on the metadata, e.g. {"title": "Technomathematics, B.Sc."}:
+    then only the chunks that match the filter are searched."""
+    result = collection.query(query_embeddings=[embed_question(question)], n_results=k, where=where)
     hits = []
     for text, metadata, distance in zip(result["documents"][0], result["metadatas"][0], result["distances"][0]):
         hit = dict(metadata)
