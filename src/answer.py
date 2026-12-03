@@ -6,7 +6,7 @@ from config import CHAT_MODEL, get_client
 from search import search
 from gate import decide
 
-MAX_HISTORY = 6   # how many earlier messages the LLM sees (3 questions + 3 answers)
+MAX_HISTORY = 20  # how many earlier messages the LLM sees when answering (10 questions + 10 answers)
 PROGRAM_HITS = 7  # questions about one program: chunks from that program's page ...
 PAGE_HITS = 3     # ... plus chunks from general TU pages (e.g. studying abroad, applying)
 PROGRAMS_DB = "data/processed/programs.db"
@@ -35,7 +35,10 @@ Rules:
    (for example the Academic Advising Service). You may reason and combine information, but every fact
    must come from the sources. If nothing fits, say so honestly and suggest alternatives.
 8. If the conversation is about one specific study program, answer only for that program.
-   Do not list or compare other programs unless the user asks for them."""
+    Do not list or compare other programs unless the user asks for them.
+9. Remember what the user has told you about themselves in this conversation (for example where they
+   are from, their previous degree or their goals) and take it into account in your answer. For example,
+   if they have a degree from another country, point out what applies to applicants with a foreign degree."""
 
 REWRITE_PROMPT = """You turn the user's latest message into a search query for the TU Berlin website.
 - Use the conversation so far to make the query complete: replace words like "it", "this program"
@@ -99,13 +102,16 @@ def rewrite_question(question, history):
     return response.choices[0].message.content.strip().strip('"')
 
 
-def answer(question, hits, history, overview=OVERVIEW):
+def answer(question, hits, history, overview=OVERVIEW, program=None):
     """Ask the LLM to answer the question using only the found chunks and the conversation so far."""
     content = (
         f"Overview of all study programs ({LIST_URL}):\n{overview}\n\n"
         f"Sources:\n\n{format_sources(hits)}\n\n"
         f"Question: {question}"
     )
+    if program:
+        content = (f"This question is about the study program {program}. "
+                   f"Answer only for this program and this degree.\n\n") + content
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     messages.extend(history[-MAX_HISTORY:])
     messages.append({"role": "user", "content": content})
@@ -142,7 +148,7 @@ def respond(question, history, condition="normal"):
                 "original_reply": reply, "reply": reply, "condition": condition}
     hits = find_sources(decision)
     overview = OVERVIEW_WITH_DESCRIPTIONS if decision["type"] == "recommendation" else OVERVIEW
-    original_reply = answer(question, hits, history, overview=overview)
+    original_reply = answer(question, hits, history, overview=overview, program=decision["program"])
     reply = degrade(question, original_reply, condition)
     return {"decision": decision, "query": decision["query"], "hits": hits,
             "original_reply": original_reply, "reply": reply, "condition": condition}

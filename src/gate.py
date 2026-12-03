@@ -5,7 +5,7 @@ import sqlite3
 from config import CHAT_MODEL, get_client
 
 PROGRAMS_DB = "data/processed/programs.db"
-MAX_HISTORY = 6
+MAX_HISTORY = 10  # how many earlier messages the gate sees (5 questions + 5 answers)
 TYPES = ["program", "recommendation", "general", "unclear", "off_topic"]
 
 client = get_client()
@@ -29,20 +29,22 @@ Return only a JSON object with these fields:
 - "type": one of these values:
     "program": the message is about one specific study program. This includes follow-up questions
             about the program the conversation is about, e.g. "Can I study abroad?" after talking about it.
-            If the user switches to another program (e.g. "And what about Mathematics?"), use the new program.
+                           If the user switches to another program (e.g. "And what about Mathematics?"), use the new program.
+               If the user names a program without a degree, keep the degree from the conversation:
+               after talking about a bachelor, the bachelor of the new program is meant.
     "recommendation": the user wants advice on which program fits them, or wants to compare programs.
     "general": a question about studying or applying at TU Berlin that is not about one specific program.
     "unclear": you cannot help without more information, e.g. "When is the deadline?" when no program
-               is known from the conversation, or "Technomathematics" when it is not clear whether the
-               user means the bachelor or the master.
+               is known from the conversation, or "Technomathematics" as the first message, when nothing
+               shows whether the user means the bachelor or the master.
     "off_topic": the message has nothing to do with studying at TU Berlin.
 - "program": for "program", copy one name EXACTLY as it is written in the list below, with the same
              words, commas and degree (e.g. "Technomathematics, B.Sc."). Never shorten, translate or
              reword it. For all other types: null.
 - "query": a complete search query in English. Use the conversation to fill in missing information,
            and translate German program names into their English names.
-- "reply": only for "unclear" and "off_topic": a short, friendly reply in the same language as the
-           latest message (an English message gets an English reply, a German one a German reply).
+- "language": the language of the latest message, e.g. "English" or "German".
+- "reply": only for "unclear" and "off_topic": a short, friendly reply written in that language.
            For "unclear", ask for the missing information. Otherwise null.
 
 Study programs at TU Berlin:
@@ -81,5 +83,6 @@ def decide(question, history):
         "program": program if kind == "program" else None,
         "program_guess": decision.get("program"),
         "query": decision.get("query") or question,
+        "language": decision.get("language"),
         "reply": reply if kind in ["unclear", "off_topic"] else "",
     }
