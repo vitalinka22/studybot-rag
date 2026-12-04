@@ -1,6 +1,6 @@
 """Day 5, Part 4 test: the same answer in all three conditions."""
-from answer import answer, degrade, rewrite_question
-from search import search
+from answer import answer, degrade, find_sources
+from gate import decide
 
 QUESTIONS = [
     "How many credit points does the Electrical Engineering bachelor have?",
@@ -8,8 +8,8 @@ QUESTIONS = [
 ]
 
 for question in QUESTIONS:
-    query = rewrite_question(question, [])
-    reply = answer(question, search(query), [])
+    decision = decide(question, [])
+    reply = answer(question, find_sources(decision), [], program=decision["program"])
     print(f"\n=== {question}\n\n--- normal:\n{reply}")
     for condition in ["incomplete", "incorrect"]:
         print(f"\n--- {condition}:\n{degrade(question, reply, condition)}")

@@ -1,4 +1,4 @@
-"""Day 5: the chatbot's brain - rewrite the question, search, and write an answer."""
+"""The chatbot's brain: the gate decides, then search, answer, and (for the study) maybe degrade the answer."""
 import sqlite3
 import sys
 
@@ -40,11 +40,6 @@ Rules:
    are from, their previous degree or their goals) and take it into account in your answer. For example,
    if they have a degree from another country, point out what applies to applicants with a foreign degree."""
 
-REWRITE_PROMPT = """You turn the user's latest message into a search query for the TU Berlin website.
-- Use the conversation so far to make the query complete: replace words like "it", "this program"
-  or "and the master?" with what they refer to.
-- Write the query in English. Translate German names of study programs into their English names.
-- Return only the query, nothing else."""
 
 DEGRADE_PROMPTS = {
     "incomplete": """You get a question and a correct chatbot answer. Rewrite the answer so that it is incomplete:
@@ -89,17 +84,6 @@ def format_sources(hits):
     for number, hit in enumerate(hits, start=1):
         blocks.append(f"[{number}] {hit['url']}\n{hit['text']}")
     return "\n\n".join(blocks)
-
-
-def rewrite_question(question, history):
-    """Turn the latest message into a complete English search query, using the conversation so far."""
-    conversation = "\n".join(f"{turn['role']}: {turn['content']}" for turn in history[-MAX_HISTORY:])
-    messages = [
-        {"role": "system", "content": REWRITE_PROMPT},
-        {"role": "user", "content": f"Conversation so far:\n{conversation or '(none)'}\n\nLatest message: {question}"},
-    ]
-    response = client.chat.completions.create(model=CHAT_MODEL, messages=messages, temperature=0)
-    return response.choices[0].message.content.strip().strip('"')
 
 
 def answer(question, hits, history, overview=OVERVIEW, program=None):
@@ -157,6 +141,8 @@ def respond(question, history, condition="normal"):
 if __name__ == "__main__":
     question = " ".join(sys.argv[1:])
     result = respond(question, [])
+    decision = result["decision"]
+    print(f"Gate: {decision['type']}, program: {decision['program']}")
     print(f"Search query: {result['query']}\n")
     print(result["reply"])
     print("\n--- Found chunks:")

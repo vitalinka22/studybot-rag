@@ -21,4 +21,4 @@ def get_api_key():
 
 
 def get_client():
-    return OpenAI(api_key=get_api_key(), base_url=BASE_URL)
+    return OpenAI(api_key=get_api_key(), base_url=BASE_URL, timeout=60, max_retries=2)
