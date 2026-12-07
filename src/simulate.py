@@ -12,7 +12,7 @@ from answer import respond
 from config import CHAT_MODEL, USER_MODEL, get_client
 
 USERS_FILE = Path("data/simulation/users.json")
-OUT_FILE = Path("data/simulation/conversations.jsonl")
+OUT_FILE = Path("data/simulation/conversations_v2.jsonl")  # v2: with the gate. v1 (before the gate): conversations.jsonl
 MAX_TURNS = 12
 END_SIGNAL = "[END]"
 GREETING = "Hi, I'm StudyBot, the chatbot of TU Berlin. How can I help you?"
@@ -52,7 +52,9 @@ Rules:
 3. Work through your goals. If an answer is unclear or incomplete, ask again.
 4. You only know what StudyBot tells you. Do not invent facts about TU Berlin.
 5. When all your goals are answered, or StudyBot clearly cannot help, write a short goodbye
-   and put {end} at the very end of that message."""
+   and put {end} at the very end of that message. The goodbye must not contain a new question:
+   if you still want to ask something (for example "Are you sure?"), ask it first,
+   wait for the answer and say goodbye in your next message."""
 
 client = get_client()
 
@@ -103,8 +105,10 @@ def simulate(user, condition="normal"):
 
     for number in range(1, MAX_TURNS + 1):
         message = student_message(user, turns)
-        finished = END_SIGNAL in message and len(turns) > 0
+        wants_to_end = END_SIGNAL in message and len(turns) > 0
         message = message.replace(END_SIGNAL, "").strip()
+        # A goodbye that still asks something is no real goodbye: StudyBot answers it first.
+        finished = wants_to_end and "?" not in message
 
         if finished:
             ended_by = "student"
@@ -119,6 +123,7 @@ def simulate(user, condition="normal"):
             "student": message,
             "bot": result["reply"],
             "search_query": result["query"],
+            "gate": result["decision"],
             "original_reply": result["original_reply"],
         })
         history.append({"role": "user", "content": message})
