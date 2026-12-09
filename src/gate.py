@@ -43,6 +43,8 @@ Return only a JSON object with these fields:
              reword it. For all other types: null.
 - "query": a complete search query in English. Use the conversation to fill in missing information,
            and translate German program names into their English names.
+- "general_query": the same search query, but without the name of the specific program, so that it
+           finds general TU pages (e.g. "German language certificate required for bachelor's programs").
 - "language": the language of the latest message, e.g. "English" or "German".
 - "reply": only for "unclear" and "off_topic": a short, friendly reply written in that language.
            For "unclear", ask for the missing information. Otherwise null.
@@ -83,6 +85,7 @@ def decide(question, history):
         "program": program if kind == "program" else None,
         "program_guess": decision.get("program"),
         "query": decision.get("query") or question,
+        "general_query": decision.get("general_query") or decision.get("query") or question,
         "language": decision.get("language"),
         "reply": reply if kind in ["unclear", "off_topic"] else "",
     }

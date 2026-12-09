@@ -2,17 +2,24 @@
 from bs4 import BeautifulSoup
 
 # Tags we throw away completely (menus, scripts, photo credits, images ...)
-NOISE_TAGS = ["script", "style", "nav", "header", "footer", "aside", "form", "small", "picture", "img"]
+NOISE_TAGS = ["script", "style", "nav", "footer", "aside", "form", "small", "picture", "img", "button"]
 
 # Tags inside a sentence (links, bold, italic ...). We keep their text but remove the tag itself.
 INLINE_TAGS = ["a", "i", "b", "em", "strong", "span"]
+
+# Headings and their level: an accordion title (<summary>) counts as a heading below h3
+HEADING_LEVELS = {"h2": 1, "h3": 2, "summary": 3, "h4": 4}
 
 
 def read_page(html):
     """Return the page language, its main heading, and the cleaned main content."""
     soup = BeautifulSoup(html, "html.parser")
     language = soup.html.get("lang", "") if soup.html else ""
-    main = soup.find("main") or soup.body
+    main = soup.find("main")
+    if main is None:
+        main = soup.body
+        for tag in main.find_all("header"):
+            tag.decompose()
     for tag in main.find_all(NOISE_TAGS):
         tag.decompose()
     h1 = main.find("h1")
@@ -78,17 +85,20 @@ def sections(main):
         tag.unwrap()
     main.smooth()
 
-    # Mark the headings so we can find them in the text
-    for h in main.find_all(["h2", "h3"]):
-        h.string = "## " + h.get_text(" ", strip=True)
+    # Mark the headings with their level, so we can find them in the text
+    for h in main.find_all(list(HEADING_LEVELS)):
+        h.string = f"## {HEADING_LEVELS[h.name]} " + h.get_text(" ", strip=True)
 
     result = []
-    heading, lines = "Introduction", []
+    path, lines = [], []
+    heading = "Introduction"
     for line in main.get_text("\n", strip=True).split("\n"):
         if line.startswith("## "):
             if lines:
                 result.append((heading, clean(" ".join(lines))))
-            heading, lines = line[3:], []
+            level, text = int(line[3]), line[5:]
+            path = [(l, t) for l, t in path if l < level] + [(level, text)]
+            heading, lines = " > ".join(t for l, t in path), []
         else:
             lines.append(line)
     if lines:

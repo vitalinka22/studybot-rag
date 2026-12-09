@@ -5,10 +5,12 @@ import sys
 from config import CHAT_MODEL, get_client
 from search import search
 from gate import decide
+from datetime import date
 
 MAX_HISTORY = 20  # how many earlier messages the LLM sees when answering (10 questions + 10 answers)
 PROGRAM_HITS = 7  # questions about one program: chunks from that program's page ...
-PAGE_HITS = 3     # ... plus chunks from general TU pages (e.g. studying abroad, applying)
+SPECIFIC_PAGE_HITS = 3  # ... plus general TU pages found with the program's name (e.g. a faculty page about it)
+GENERAL_PAGE_HITS = 3   # ... plus general TU pages found without it (e.g. deadlines, language skills)
 PROGRAMS_DB = "data/processed/programs.db"
 LIST_URL = "https://www.tu.berlin/en/studying/study-programs/all-programs-offered"
 
@@ -38,8 +40,14 @@ Rules:
     Do not list or compare other programs unless the user asks for them.
 9. Remember what the user has told you about themselves in this conversation (for example where they
    are from, their previous degree or their goals) and take it into account in your answer. For example,
-   if they have a degree from another country, point out what applies to applicants with a foreign degree."""
-
+      if they have a degree from another country, point out what applies to applicants with a foreign degree.
+10. When you give dates or deadlines, always say which semester they belong to. If the sources contain several
+   semesters, use today's date to give the next deadline that has not passed yet.
+11. Each source starts with its page title and section. Use a source only if it applies to the user's case
+   (the right program, degree, semester and type of applicant). For example, requirements for the
+    Preparatory School do not apply to direct admission to a bachelor's program. If a source about the
+    user's program and a general TU source disagree, follow the source about the program.
+    If no source applies, say that you could not find the information."""
 
 DEGRADE_PROMPTS = {
     "incomplete": """You get a question and a correct chatbot answer. Rewrite the answer so that it is incomplete:
@@ -91,6 +99,7 @@ def answer(question, hits, history, overview=OVERVIEW, program=None):
     content = (
         f"Overview of all study programs ({LIST_URL}):\n{overview}\n\n"
         f"Sources:\n\n{format_sources(hits)}\n\n"
+        f"Today's date: {date.today():%d %B %Y}\n\n"
         f"Question: {question}"
     )
     if program:
@@ -119,8 +128,11 @@ def find_sources(decision):
     query = decision["query"]
     if decision["type"] == "program":
         program_hits = search(query, k=PROGRAM_HITS, where={"title": decision["program"]})
-        page_hits = search(query, k=PAGE_HITS, where={"type": "page"})
-        return program_hits + page_hits
+        specific_hits = search(query, k=SPECIFIC_PAGE_HITS, where={"type": "page"})
+        general_hits = search(decision["general_query"], k=GENERAL_PAGE_HITS, where={"type": "page"})
+        seen = {hit["text"] for hit in specific_hits}
+        general_hits = [hit for hit in general_hits if hit["text"] not in seen]
+        return program_hits + specific_hits + general_hits
     return search(query)
 
 def respond(question, history, condition="normal"):
