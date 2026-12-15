@@ -44,7 +44,11 @@ Return only a JSON object with these fields:
 - "query": a complete search query in English. Use the conversation to fill in missing information,
            and translate German program names into their English names.
 - "general_query": the same search query, but without the name of the specific program, so that it
-           finds general TU pages (e.g. "German language certificate required for bachelor's programs").
+           finds general TU pages. Keep the degree (bachelor's or master's). If the question is about
+           language requirements or language certificates, write it for applicants with an international
+           (foreign) school or university certificate, because the TU pages about language requirements
+           are written for them (e.g. "Recognized German language certificates for bachelor's programs
+           for applicants with an international school certificate").
 - "language": the language of the latest message, e.g. "English" or "German".
 - "reply": only for "unclear" and "off_topic": a short, friendly reply written in that language.
            For "unclear", ask for the missing information. Otherwise null.

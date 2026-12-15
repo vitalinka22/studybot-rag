@@ -1,8 +1,9 @@
 """Judge the simulated conversations: were the student's goals achieved, and were the answers correct?
 
 The judge model (Mistral) gets the student's goals, reference information from the TU Berlin website
-(the key facts of the target program from programs.db, the text of its program page and of every page
-StudyBot cited, from chunks.jsonl) and the whole conversation. It also checks the simulated student
+(the key facts of the target program from programs.db, the text of its program page and every chunk
+StudyBot got from its search during the conversation; for older files without saved sources (v1-v3):
+the pages StudyBot cited) and the whole conversation. It also checks the simulated student
 (did it stay in its role, did it invent facts, how natural were its messages).
 
     python src/judge.py                                       -> judges data/simulation/conversations_v2.jsonl
@@ -27,14 +28,14 @@ from config import JUDGE_MODEL, get_client
 USERS_FILE = Path("data/simulation/users.json")
 PROGRAMS_DB = "data/processed/programs.db"
 CHUNKS_FILE = Path("data/processed/chunks.jsonl")
-MAX_WEBSITE_CHARS = 20000   # keeps the request to the slow judge model from getting too long
+MAX_WEBSITE_CHARS = 60000   # safety limit; a warning is printed if the reference text gets cut
 DEFAULT_FILE = Path("data/simulation/conversations_v2.jsonl")
 GREETING = "Hi, I'm StudyBot, the chatbot of TU Berlin. How can I help you?"  # same as in simulate.py
 
 JUDGE_PROMPT = """You evaluate a conversation between a simulated prospective student and StudyBot, the chatbot of TU Berlin.
 You get the student's goals, reference information from the TU Berlin website and the conversation.
 The reference information contains the key facts of the student's target program, the text of its program page
-and the text of the pages StudyBot cited as sources.
+and the text StudyBot got from its search during the conversation.
 
 For every goal, decide:
 - "achieved": "yes" if StudyBot gave a clear and specific answer to it,
@@ -81,16 +82,31 @@ CHUNKS = [json.loads(line) for line in CHUNKS_FILE.read_text(encoding="utf-8").s
 
 
 def website_text(program, conversation):
-    """The text of the program page and of every page StudyBot cited (from chunks.jsonl), and their URLs."""
-    cited = set()
-    for turn in conversation["turns"]:
-        for url in re.findall(r"https?://[^\s)\]]+", turn["bot"] or ""):
-            cited.add(url.rstrip(".,;"))
-    pieces = [chunk for chunk in CHUNKS
-              if (chunk["type"] == "program" and chunk["title"] == program) or chunk["url"] in cited]
-    urls = sorted({chunk["url"] for chunk in pieces})
-    text = "\n\n".join(chunk["text"] for chunk in pieces)
+    """The reference text for the judge and the URLs it comes from:
+    the chunks of the program page + every chunk StudyBot got from its search (saved in the turns since v4).
+    Older files have no saved sources: then the pages StudyBot cited are used instead (all their chunks)."""
+    pieces = [chunk for chunk in CHUNKS if chunk["type"] == "program" and chunk["title"] == program]
+    has_sources = any("sources" in turn for turn in conversation["turns"])
+    if has_sources:
+        for turn in conversation["turns"]:
+            pieces += turn.get("sources", [])
+    else:
+        cited = set()
+        for turn in conversation["turns"]:
+            for url in re.findall(r"https?://[^\s)\]]+", turn["bot"] or ""):
+                cited.add(url.rstrip(".,;"))
+        pieces += [chunk for chunk in CHUNKS if chunk["url"] in cited]
+
+    seen = set()
+    unique = []
+    for piece in pieces:   # the same chunk is often found in several turns: keep it once
+        if piece["text"] not in seen:
+            seen.add(piece["text"])
+            unique.append(piece)
+    urls = sorted({piece["url"] for piece in unique})
+    text = "\n\n".join(piece["text"] for piece in unique)
     if len(text) > MAX_WEBSITE_CHARS:
+        print(f"WARNING: reference text has {len(text)} characters, cut to {MAX_WEBSITE_CHARS}")
         text = text[:MAX_WEBSITE_CHARS] + "\n[... shortened]"
     return text, urls
 

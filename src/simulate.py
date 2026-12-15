@@ -12,7 +12,7 @@ from answer import respond
 from config import CHAT_MODEL, USER_MODEL, get_client
 
 USERS_FILE = Path("data/simulation/users.json")
-OUT_FILE = Path("data/simulation/conversations_v2.jsonl")  # v2: with the gate. v1 (before the gate): conversations.jsonl
+OUT_FILE = Path("data/simulation/conversations_v4.jsonl")  # v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
 MAX_TURNS = 12
 END_SIGNAL = "[END]"
 GREETING = "Hi, I'm StudyBot, the chatbot of TU Berlin. How can I help you?"
@@ -125,6 +125,9 @@ def simulate(user, condition="normal"):
             "search_query": result["query"],
             "gate": result["decision"],
             "original_reply": result["original_reply"],
+            # the chunks StudyBot got for this answer, so the judge can check against exactly these
+            "sources": [{"title": hit["title"], "section": hit["section"], "url": hit["url"], "text": hit["text"]}
+                        for hit in result["hits"]],
         })
         history.append({"role": "user", "content": message})
         history.append({"role": "assistant", "content": result["reply"]})

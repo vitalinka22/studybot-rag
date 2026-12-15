@@ -10,8 +10,9 @@ import json
 import sys
 from pathlib import Path
 
-CONVERSATIONS_FILE = Path("data/simulation/conversations_v2.jsonl")
-CHECK_FILE = Path("data/simulation/my_check_v2.csv")
+VERSION = next((arg for arg in sys.argv[1:] if arg.startswith("v")), "v2")
+CONVERSATIONS_FILE = Path(f"data/simulation/conversations_{VERSION}.jsonl")
+CHECK_FILE = Path(f"data/simulation/my_check_{VERSION}.csv")
 ANSWERS = {"y": "yes", "n": "no", "u": "unknown"}
 
 
@@ -86,7 +87,7 @@ def compare():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["compare"]:
+    if "compare" in sys.argv[1:]:
         compare()
     else:
         review()
