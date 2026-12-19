@@ -9,22 +9,28 @@ import streamlit as st
 
 from answer import respond
 from conversation_log import save_turn
+from welcome import WELCOME
 
-CONDITIONS = ["normal", "incomplete", "incorrect"]
 
 st.set_page_config(page_title="StudyBot - TU Berlin", page_icon="🎓")
 st.title("🎓 StudyBot")
-st.caption("Ask me about study programs, admission and studying at TU Berlin. "
-           "My answers are based on the TU Berlin website. "
-           "Conversations are saved anonymously for a bachelor thesis study.")
+st.caption("Conversations are saved anonymously for a bachelor thesis study.")
 
-condition = st.query_params.get("condition", "normal")
-if condition not in CONDITIONS:
-    condition = "normal"
+participant = st.query_params.get("participant", "anonymous")
 
-if "history" not in st.session_state:
+def start_new_chat():
+    """Empty the conversation. The next chat gets a new session ID, so it is logged separately."""
     st.session_state.history = []
     st.session_state.session_id = uuid.uuid4().hex
+
+
+if "history" not in st.session_state:
+    start_new_chat()
+
+st.button("🗑️ Clear chat", on_click=start_new_chat)
+
+with st.chat_message("assistant"):
+    st.markdown(WELCOME)
 
 for message in st.session_state.history:
     with st.chat_message(message["role"]):
@@ -38,7 +44,7 @@ if question:
         with st.spinner("Searching the TU Berlin website ..."):
             started = time.time()
             try:
-                result = respond(question, st.session_state.history, condition)
+                result = respond(question, st.session_state.history)
             except Exception as error:
                 print(f"ERROR in session {st.session_state.session_id}: {error}")
                 st.error("Sorry, something went wrong. Please try again in a moment.")
@@ -47,7 +53,7 @@ if question:
         st.markdown(result["reply"])
 
     turn = len(st.session_state.history) // 2 + 1
-    save_turn(st.session_state.session_id, turn, question, result, seconds)
+    save_turn(participant, st.session_state.session_id, turn, question, result, seconds)
 
     st.session_state.history.append({"role": "user", "content": question})
     st.session_state.history.append({"role": "assistant", "content": result["reply"]})

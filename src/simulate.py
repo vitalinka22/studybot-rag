@@ -10,12 +10,13 @@ from pathlib import Path
 
 from answer import respond
 from config import CHAT_MODEL, USER_MODEL, get_client
+from welcome import WELCOME
 
 USERS_FILE = Path("data/simulation/users.json")
 OUT_FILE = Path("data/simulation/conversations_v4.jsonl")  # v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
 MAX_TURNS = 12
 END_SIGNAL = "[END]"
-GREETING = "Hi, I'm StudyBot, the chatbot of TU Berlin. How can I help you?"
+GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 
 # How each Big Five trait shows in a chat: (description for high values 4-5, for low values 1-2)
 TRAITS = {

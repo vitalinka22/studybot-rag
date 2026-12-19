@@ -24,13 +24,14 @@ from pathlib import Path
 import openai
 
 from config import JUDGE_MODEL, get_client
+from welcome import WELCOME
 
 USERS_FILE = Path("data/simulation/users.json")
 PROGRAMS_DB = "data/processed/programs.db"
 CHUNKS_FILE = Path("data/processed/chunks.jsonl")
 MAX_WEBSITE_CHARS = 60000   # safety limit; a warning is printed if the reference text gets cut
 DEFAULT_FILE = Path("data/simulation/conversations_v2.jsonl")
-GREETING = "Hi, I'm StudyBot, the chatbot of TU Berlin. How can I help you?"  # same as in simulate.py
+GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 
 JUDGE_PROMPT = """You evaluate a conversation between a simulated prospective student and StudyBot, the chatbot of TU Berlin.
 You get the student's goals, reference information from the TU Berlin website and the conversation.

@@ -6,9 +6,10 @@ from pathlib import Path
 LOG_FILE = Path("data/logs/conversations.jsonl")
 
 
-def save_turn(session_id, turn, question, result, seconds):
+def save_turn(participant, session_id, turn, question, result, seconds):
     """Add one turn (question, search, found chunks, answers, time) to the end of the log file."""
     entry = {
+        "participant": participant,
         "session_id": session_id,
         "turn": turn,
         "time": datetime.now().isoformat(timespec="seconds"),
