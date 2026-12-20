@@ -1,7 +1,12 @@
 .env
 .venv/
 __pycache__/
-data/
+# data: only the search index and the programs table go to GitHub (needed by the online app)
+data/*
+!data/chroma/
+!data/processed/
+data/processed/*
+!data/processed/programs.db
 .DS_Store
 # outputs of test runs
 *.txt
