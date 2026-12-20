@@ -4,6 +4,7 @@ Start from the project folder:  streamlit run src/app.py
 """
 import time
 import uuid
+import os
 
 import streamlit as st
 
@@ -17,7 +18,17 @@ st.title("🎓 StudyBot")
 st.caption("Conversations are saved anonymously for a bachelor thesis study.")
 
 participant = st.query_params.get("participant", "anonymous")
+ACCESS_CODE = os.getenv("ACCESS_CODE")  # set in .env locally and in the Streamlit secrets online
 
+if ACCESS_CODE and not st.session_state.get("access_granted"):
+    code = st.text_input("Access code", type="password")
+    if code == ACCESS_CODE:
+        st.session_state.access_granted = True
+        st.rerun()
+    elif code:
+        st.error("Wrong access code.")
+    st.stop()
+    
 def start_new_chat():
     """Empty the conversation. The next chat gets a new session ID, so it is logged separately."""
     st.session_state.history = []
