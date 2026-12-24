@@ -12,9 +12,9 @@ from answer import respond
 from config import CHAT_MODEL, USER_MODEL, get_client
 from welcome import WELCOME
 
-USERS_FILE = Path("data/simulation/users.json")
-OUT_FILE = Path("data/simulation/conversations_v4.jsonl")  # v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
-MAX_TURNS = 12
+USERS_FILE = Path("data/simulation/users_v2.json")
+OUT_FILE = Path("data/simulation/conversations_v5.jsonl")  # v5: users v2 (interest types, more goals, secondary goal), welcome message (22 Dec). v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
+MAX_TURNS = 15
 END_SIGNAL = "[END]"
 GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 
@@ -37,22 +37,27 @@ Stay in this role the whole time. Never say that you are an AI.
 
 Your profile:
 - Name: {name}, {age} years old, region: {region}
-- You want to study: {target_program} ({degree})
+- What you want to study: {study_plan}
 - Background: {background}
 - Motivation: {motivation}
+- Your interests: {interests}
 - Your knowledge: someone who {knowledge_level}
 - Personality: {personality}
 - How you write: {writing_style}
 
 Your goals in this conversation:
 {goals}
+One more question you want to ask StudyBot at a fitting moment, in your own words:
+- {secondary_goal}
 
 Rules:
 1. Write in {language}. Write only your next chat message, nothing else.
 2. Write like a real person in a chat: usually 1-2 short sentences. Ask about one thing at a time.
 3. Work through your goals. If an answer is unclear or incomplete, ask again.
 4. You only know what StudyBot tells you. Do not invent facts about TU Berlin.
-5. When all your goals are answered, or StudyBot clearly cannot help, write a short goodbye
+5. Use the program names exactly as they are written in your profile. You may write in {language}, but do not
+   translate, split or change the names of the programs.
+6. When all your goals and your extra question are answered, or StudyBot clearly cannot help, write a short goodbye
    and put {end} at the very end of that message. The goodbye must not contain a new question:
    if you still want to ask something (for example "Are you sure?"), ask it first,
    wait for the answer and say goodbye in your next message."""
@@ -70,12 +75,23 @@ def describe_personality(personality):
             parts.append(low)
     return "; ".join(parts) or "average in every way"
 
+def study_plan(user):
+    """What the student wants to study, in words, for the three interest types."""
+    programs = user["target_programs"]
+    if user["interest_type"] == "one":
+        return f"{programs[0]} ({user['degree']})"
+    if user["interest_type"] == "several":
+        names = " and ".join(f'"{program}"' for program in programs)
+        return f"a {user['degree']} program; you are undecided between {len(programs)} programs: {names}, and want to compare them"
+    return (f"a {user['degree']} program, but you do not know which one yet. First ask StudyBot which programs "
+            "fit your interests, choose one of its suggestions, and then ask your other questions about that program")
 
 def student_prompt(user):
     """Fill the profile of one user into the student prompt."""
     return STUDENT_PROMPT.format(
         name=user["name"], age=user["age"], region=user["region"],
-        target_program=user["target_program"], degree=user["degree"],
+        study_plan=study_plan(user), interests=user["interests"],
+        secondary_goal=user["secondary_goal"],
         background=user["background"], motivation=user["motivation"],
         knowledge_level=user["knowledge_level"],
         personality=describe_personality(user["personality"]),
@@ -102,7 +118,8 @@ def simulate(user, condition="normal"):
     turns = []
     history = []
     ended_by = "max_turns"
-    print(f"\n=== {user['id']} ({user['name']}, {user['target_program']}) ===")
+    programs = ", ".join(user["target_programs"]) or "open"
+    print(f"\n=== {user['id']} ({user['name']}, {user['interest_type']}: {programs}) ===")
 
     for number in range(1, MAX_TURNS + 1):
         message = student_message(user, turns)
@@ -137,6 +154,7 @@ def simulate(user, condition="normal"):
 
     return {
         "user_id": user["id"],
+        "user": user,   # the full profile, so the judge uses exactly this person (ids repeat across user files)
         "condition": condition,
         "time": datetime.now().isoformat(timespec="seconds"),
         "user_model": USER_MODEL,

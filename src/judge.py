@@ -26,17 +26,18 @@ import openai
 from config import JUDGE_MODEL, get_client
 from welcome import WELCOME
 
-USERS_FILE = Path("data/simulation/users.json")
+USERS_FILE = Path("data/simulation/users.json")   # only for old conversations (v1-v4); since v5 the profile is saved in each conversation
 PROGRAMS_DB = "data/processed/programs.db"
 CHUNKS_FILE = Path("data/processed/chunks.jsonl")
 MAX_WEBSITE_CHARS = 60000   # safety limit; a warning is printed if the reference text gets cut
-DEFAULT_FILE = Path("data/simulation/conversations_v2.jsonl")
+DEFAULT_FILE = Path("data/simulation/conversations_v5.jsonl")
 GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 
 JUDGE_PROMPT = """You evaluate a conversation between a simulated prospective student and StudyBot, the chatbot of TU Berlin.
 You get the student's goals, reference information from the TU Berlin website and the conversation.
-The reference information contains the key facts of the student's target program, the text of its program page
+The reference information contains the key facts and program pages of the student's target programs (if any)
 and the text StudyBot got from its search during the conversation.
+The last goal can be an open question the student asked in their own words; judge it like the other goals.
 
 For every goal, decide:
 - "achieved": "yes" if StudyBot gave a clear and specific answer to it,
@@ -78,15 +79,21 @@ def reference_facts(program):
     lines += [f"- {label}: {value}" for label, value in json.loads(all_facts).items()]
     return "\n".join(lines)
 
+def target_programs(user):
+    """The student's target programs as a list. Old profiles (users.json) have a single 'target_program'."""
+    if "target_programs" in user:
+        return user["target_programs"]
+    return [user["target_program"]]
+
 
 CHUNKS = [json.loads(line) for line in CHUNKS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def website_text(program, conversation):
+def website_text(programs, conversation):
     """The reference text for the judge and the URLs it comes from:
     the chunks of the program page + every chunk StudyBot got from its search (saved in the turns since v4).
     Older files have no saved sources: then the pages StudyBot cited are used instead (all their chunks)."""
-    pieces = [chunk for chunk in CHUNKS if chunk["type"] == "program" and chunk["title"] == program]
+    pieces = [chunk for chunk in CHUNKS if chunk["type"] == "program" and chunk["title"] in programs]
     has_sources = any("sources" in turn for turn in conversation["turns"])
     if has_sources:
         for turn in conversation["turns"]:
@@ -125,10 +132,13 @@ def transcript(conversation):
 
 def judge(conversation, user):
     """Ask the judge model about one conversation. Returns its answer as a dictionary."""
-    website, urls = website_text(user["target_program"], conversation)
+    programs = target_programs(user)
+    goals = user["goals"] + ([user["secondary_goal"]] if user.get("secondary_goal") else [])
+    facts = "\n\n".join(reference_facts(program) for program in programs) or "The student had no target program."
+    website, urls = website_text(programs, conversation)
     request = (
-        "Goals of the student:\n" + "\n".join(f"- {goal}" for goal in user["goals"])
-        + f"\n\nReference information from the TU Berlin website:\n{reference_facts(user['target_program'])}"
+        "Goals of the student:\n" + "\n".join(f"- {goal}" for goal in goals)
+        + f"\n\nReference information from the TU Berlin website:\n{facts}"
         + f"\n\n{website}"
         + f"\n\nConversation:\n{transcript(conversation)}"
     )
@@ -148,7 +158,8 @@ def summary(user, conversation, result):
     """One line per conversation for the terminal."""
     achieved = [goal["achieved"] for goal in result["goals"]]
     correct = [goal["correct"] for goal in result["goals"]]
-    return (f"{user['id']} ({user['name']}, {user['target_program']}): "
+    programs = ", ".join(target_programs(user)) or "open"
+    return (f"{user['id']} ({user['name']}, {programs}): "
             f"goals {achieved.count('yes')}/{len(achieved)} achieved, {achieved.count('partly')} partly | "
             f"correct: {correct.count('yes')} yes, {correct.count('no')} no, "
             f"{correct.count('unsupported')} unsupported, {correct.count('unknown')} unknown | "
@@ -188,7 +199,7 @@ if __name__ == "__main__":
     print(f"Judging {len(to_judge)} of {len(conversations)} conversations from {in_path} with {JUDGE_MODEL}\n")
 
     for conversation in to_judge:
-        user = users[conversation["user_id"]]
+        user = conversation.get("user") or users[conversation["user_id"]]
         try:
             result = judge(conversation, user)
             line = summary(user, conversation, result)
