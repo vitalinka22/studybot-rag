@@ -51,13 +51,14 @@ One more question you want to ask StudyBot at a fitting moment, in your own word
 - {secondary_goal}
 
 Rules:
-1. Write in {language}. Write only your next chat message, nothing else.
+1. Write in {language}. Write only your next chat message, nothing else. Do not add links.
 2. Write like a real person in a chat: usually 1-2 short sentences. Ask about one thing at a time.
 3. Work through your goals. If an answer is unclear or incomplete, ask again.
 4. You only know what StudyBot tells you. Do not invent facts about TU Berlin.
 5. Use the program names exactly as they are written in your profile. You may write in {language}, but do not
    translate, split or change the names of the programs.
-6. When all your goals and your extra question are answered, or StudyBot clearly cannot help, write a short goodbye
+6. Before you say goodbye, check your list: you must have asked about every one of your goals and your extra question.
+   When all of them are answered, or StudyBot clearly cannot help with them, write a short goodbye
    and put {end} at the very end of that message. The goodbye must not contain a new question:
    if you still want to ask something (for example "Are you sure?"), ask it first,
    wait for the answer and say goodbye in your next message."""

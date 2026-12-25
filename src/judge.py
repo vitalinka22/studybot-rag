@@ -36,7 +36,9 @@ GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 JUDGE_PROMPT = """You evaluate a conversation between a simulated prospective student and StudyBot, the chatbot of TU Berlin.
 You get the student's goals, reference information from the TU Berlin website and the conversation.
 The reference information contains the key facts and program pages of the student's target programs (if any)
-and the text StudyBot got from its search during the conversation.
+the text StudyBot got from its search during the conversation and the full pages StudyBot cited.
+If StudyBot gave a date or deadline although an earlier one that fits the student is in the reference information,
+the answer is not correct.
 The last goal can be an open question the student asked in their own words; judge it like the other goals.
 
 For every goal, decide:
@@ -90,20 +92,16 @@ CHUNKS = [json.loads(line) for line in CHUNKS_FILE.read_text(encoding="utf-8").s
 
 
 def website_text(programs, conversation):
-    """The reference text for the judge and the URLs it comes from:
-    the chunks of the program page + every chunk StudyBot got from its search (saved in the turns since v4).
-    Older files have no saved sources: then the pages StudyBot cited are used instead (all their chunks)."""
+    """The reference text for the judge and the URLs it comes from: the chunks of the program pages
+        + every chunk StudyBot got from its search (saved since v4) + all chunks of the pages StudyBot cited."""
     pieces = [chunk for chunk in CHUNKS if chunk["type"] == "program" and chunk["title"] in programs]
-    has_sources = any("sources" in turn for turn in conversation["turns"])
-    if has_sources:
-        for turn in conversation["turns"]:
-            pieces += turn.get("sources", [])
-    else:
-        cited = set()
-        for turn in conversation["turns"]:
-            for url in re.findall(r"https?://[^\s)\]]+", turn["bot"] or ""):
-                cited.add(url.rstrip(".,;"))
-        pieces += [chunk for chunk in CHUNKS if chunk["url"] in cited]
+    for turn in conversation["turns"]:        # the chunks StudyBot got (saved since v4)
+        pieces += turn.get("sources", [])
+    cited = set()                              # + the full pages StudyBot cited, so the judge also sees
+    for turn in conversation["turns"]:         #   what StudyBot could have found there (e.g. an earlier deadline)
+        for url in re.findall(r"https?://[^\s)\]]+", turn["bot"] or ""):
+            cited.add(url.rstrip(".,;"))
+    pieces += [chunk for chunk in CHUNKS if chunk["url"] in cited]
 
     seen = set()
     unique = []

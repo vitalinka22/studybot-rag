@@ -17,7 +17,7 @@ TESTS = [
     ("How many credit points does the Electrical Engineering bachelor have?", [], "program", "Electrical Engineering, B.Sc."),
     ("Can I take a semester abroad?", TECHNOMATH, "program", "Technomathematics, B.Sc."),
     ("I like to paint and I like sports. Which bachelor would you recommend?", [], "recommendation", None),
-    ("What is the difference between Mathematics and Technomathematics?", [], "recommendation", None),
+    ("What is the difference between the Mathematics and the Technomathematics bachelor?", [], "program", "Mathematics, B.Sc."),
     ("How do I apply with a foreign school certificate?", [], "general", None),
     ("When is the application deadline?", [], "unclear", None),
     ("What's the weather in Berlin today?", [], "off_topic", None),

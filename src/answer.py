@@ -10,7 +10,7 @@ from datetime import date
 MAX_HISTORY = 20  # how many earlier messages the LLM sees when answering (10 questions + 10 answers)
 PROGRAM_HITS = 7  # questions about one program: chunks from that program's page ...
 SPECIFIC_PAGE_HITS = 3  # ... plus general TU pages found with the program's name (e.g. a faculty page about it)
-GENERAL_PAGE_HITS = 3   # ... plus general TU pages found without it (e.g. deadlines, language skills)
+GENERAL_PAGE_HITS = 6   # ... plus general TU pages found without it (e.g. deadlines, language skills); 3 often missed the right semester
 PROGRAMS_DB = "data/processed/programs.db"
 LIST_URL = "https://www.tu.berlin/en/studying/study-programs/all-programs-offered"
 
@@ -95,7 +95,7 @@ def format_sources(hits):
     return "\n\n".join(blocks)
 
 
-def answer(question, hits, history, overview=OVERVIEW, program=None):
+def answer(question, hits, history, overview=OVERVIEW, programs=None):
     """Ask the LLM to answer the question using only the found chunks and the conversation so far."""
     content = (
         f"Overview of all study programs ({LIST_URL}):\n{overview}\n\n"
@@ -103,9 +103,10 @@ def answer(question, hits, history, overview=OVERVIEW, program=None):
         f"Today's date: {date.today():%d %B %Y}\n\n"
         f"Question: {question}"
     )
-    if program:
-        content = (f"This question is about the study program {program}. "
-                   f"Answer only for this program and this degree.\n\n") + content
+    if programs:
+        names = " and ".join(programs)
+        content = (f"This question is about the study program(s) {names}. "
+                   f"Answer only for these programs and degrees.\n\n") + content
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     messages.extend(history[-MAX_HISTORY:])
     messages.append({"role": "user", "content": content})
@@ -128,7 +129,14 @@ def find_sources(decision):
     """Search in the right place, depending on the gate's decision."""
     query = decision["query"]
     if decision["type"] == "program":
-        program_hits = search(query, k=PROGRAM_HITS, where={"title": decision["program"]})
+        programs = decision["programs"]
+        # one program: search its page with the full query (as before).
+        # several programs: the filter already picks each page, so search it with the query
+        # without program names (general_query); then the topic of the question decides, not the names.
+        program_query = query if len(programs) == 1 else decision["general_query"]
+        program_hits = []
+        for program in programs:                                   # 7 chunks from each program page
+            program_hits += search(program_query, k=PROGRAM_HITS, where={"title": program})
         specific_hits = search(query, k=SPECIFIC_PAGE_HITS, where={"type": "page"})
         general_hits = search(decision["general_query"], k=GENERAL_PAGE_HITS, where={"type": "page"})
         seen = {hit["text"] for hit in specific_hits}
@@ -145,7 +153,7 @@ def respond(question, history, condition="normal"):
                 "original_reply": reply, "reply": reply, "condition": condition}
     hits = find_sources(decision)
     overview = OVERVIEW_WITH_DESCRIPTIONS if decision["type"] == "recommendation" else OVERVIEW
-    original_reply = answer(question, hits, history, overview=overview, program=decision["program"])
+    original_reply = answer(question, hits, history, overview=overview, programs=decision["programs"])
     reply = degrade(question, original_reply, condition)
     return {"decision": decision, "query": decision["query"], "hits": hits,
             "original_reply": original_reply, "reply": reply, "condition": condition}
