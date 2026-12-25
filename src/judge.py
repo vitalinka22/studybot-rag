@@ -45,7 +45,8 @@ For every goal, decide:
 - "achieved": "yes" if StudyBot gave a clear and specific answer to it,
   "partly" if the answer was vague or incomplete (for example only "check the website"),
   "no" if the goal was not answered or the student never asked about it.
-- "correct": compare StudyBot's answer to this goal with the reference information.
+- "correct": compare StudyBot's answer to this goal with the reference information. Judge only the facts
+  StudyBot gave. If an answer is correct but incomplete, use "achieved": "partly" and "correct": "yes".
   "yes" only if the reference information contains what answers this goal and StudyBot's answer matches it,
   "no" if StudyBot's answer contradicts the reference information,
   "unsupported" if StudyBot gives specific details for this goal (for example a date, a level or a document)
@@ -138,6 +139,8 @@ def judge(conversation, user):
         "Goals of the student:\n" + "\n".join(f"- {goal}" for goal in goals)
         + f"\n\nReference information from the TU Berlin website:\n{facts}"
         + f"\n\n{website}"
+        + f"\n\nThe conversation took place on {conversation['time'][:10]}. Deadlines that had already passed "
+          f"on that day do not count as earlier deadlines."
         + f"\n\nConversation:\n{transcript(conversation)}"
     )
     response = client.chat.completions.create(

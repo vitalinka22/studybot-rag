@@ -13,7 +13,7 @@ from config import CHAT_MODEL, USER_MODEL, get_client
 from welcome import WELCOME
 
 USERS_FILE = Path("data/simulation/users_v2.json")
-OUT_FILE = Path("data/simulation/conversations_v5.jsonl")  # v5: users v2 (interest types, more goals, secondary goal), welcome message (22 Dec). v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
+OUT_FILE = Path("data/simulation/conversations_v6.jsonl")  # v5: users v2 (interest types, more goals, secondary goal), welcome message (22 Dec). v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
 MAX_TURNS = 15
 END_SIGNAL = "[END]"
 GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
