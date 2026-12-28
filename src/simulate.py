@@ -12,8 +12,13 @@ from answer import respond
 from config import CHAT_MODEL, USER_MODEL, get_client
 from welcome import WELCOME
 
-USERS_FILE = Path("data/simulation/users_v2.json")
-OUT_FILE = Path("data/simulation/conversations_v6.jsonl")  # v5: users v2 (interest types, more goals, secondary goal), welcome message (22 Dec). v4: gate language rule, saved sources (15 Dec). v3: headings, deadlines, date, two queries (9 Dec). v2: with the gate. v1: conversations.jsonl
+TWINS = "--twins" in sys.argv    # python src/simulate.py --twins P01 P02  -> the twins of real participants
+if TWINS:
+    USERS_FILE = Path("data/study/twins.json")
+    OUT_FILE = Path("data/study/twin_conversations.jsonl")
+else:
+    USERS_FILE = Path("data/simulation/users_v2.json")
+    OUT_FILE = Path("data/simulation/conversations_v6.jsonl")  # v6: several programs per question, ... (keep your comment)
 MAX_TURNS = 15
 END_SIGNAL = "[END]"
 GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
@@ -47,8 +52,7 @@ Your profile:
 
 Your goals in this conversation:
 {goals}
-One more question you want to ask StudyBot at a fitting moment, in your own words:
-- {secondary_goal}
+{extra_question}
 
 Rules:
 1. Write in {language}. Write only your next chat message, nothing else. Do not add links.
@@ -57,7 +61,7 @@ Rules:
 4. You only know what StudyBot tells you. Do not invent facts about TU Berlin.
 5. Use the program names exactly as they are written in your profile. You may write in {language}, but do not
    translate, split or change the names of the programs.
-6. Before you say goodbye, check your list: you must have asked about every one of your goals and your extra question.
+6. Before you say goodbye, check your list: you must have asked about every one of your goals (and your extra question, if you have one).
    When all of them are answered, or StudyBot clearly cannot help with them, write a short goodbye
    and put {end} at the very end of that message. The goodbye must not contain a new question:
    if you still want to ask something (for example "Are you sure?"), ask it first,
@@ -92,7 +96,8 @@ def student_prompt(user):
     return STUDENT_PROMPT.format(
         name=user["name"], age=user["age"], region=user["region"],
         study_plan=study_plan(user), interests=user["interests"],
-        secondary_goal=user["secondary_goal"],
+        extra_question=(f"\nOne more question you want to ask StudyBot at a fitting moment, in your own words:\n"
+            f"- {user['secondary_goal']}") if user.get("secondary_goal") else "",
         background=user["background"], motivation=user["motivation"],
         knowledge_level=user["knowledge_level"],
         personality=describe_personality(user["personality"]),
@@ -166,7 +171,7 @@ def simulate(user, condition="normal"):
     }
 
 users = json.loads(USERS_FILE.read_text(encoding="utf-8"))
-selected = sys.argv[1:]
+selected = [arg for arg in sys.argv[1:] if arg != "--twins"]
 if selected:
     users = [user for user in users if user["id"] in selected]
 
