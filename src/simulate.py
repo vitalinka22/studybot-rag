@@ -33,7 +33,7 @@ TRAITS = {
                      "reserved: writes short messages"),
     "agreeableness": ("polite and patient: thanks StudyBot",
                       "impatient and blunt: complains when answers are unclear"),
-    "neuroticism": ("worried and insecure: asks again to make sure ('Are you sure?')",
+    "neuroticism": ("a bit worried and insecure: double-checks one or two important answers in your own words",
                     "calm and confident"),
 }
 
@@ -64,7 +64,7 @@ Rules:
 6. Before you say goodbye, check your list: you must have asked about every one of your goals (and your extra question, if you have one).
    When all of them are answered, or StudyBot clearly cannot help with them, write a short goodbye
    and put {end} at the very end of that message. The goodbye must not contain a new question:
-   if you still want to ask something (for example "Are you sure?"), ask it first,
+      if you still want to ask something (for example to double-check an answer), ask it first,
    wait for the answer and say goodbye in your next message."""
 
 client = get_client()
