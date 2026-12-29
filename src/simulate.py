@@ -81,13 +81,16 @@ def describe_personality(personality):
     return "; ".join(parts) or "average in every way"
 
 def study_plan(user):
-    """What the student wants to study, in words, for the three interest types."""
+    """What the student wants to study, in words."""
     programs = user["target_programs"]
-    if user["interest_type"] == "one":
+    if programs and (user["interest_type"] == "one" or len(programs) == 1):
         return f"{programs[0]} ({user['degree']})"
-    if user["interest_type"] == "several":
+    if len(programs) > 1:
         names = " and ".join(f'"{program}"' for program in programs)
         return f"a {user['degree']} program; you are undecided between {len(programs)} programs: {names}, and want to compare them"
+    if user.get("programs_text"):
+        return (f"a {user['degree']} program in the field you named yourself: \"{user['programs_text']}\". "
+                "It may have another name at TU Berlin, or TU Berlin may not offer it. Ask StudyBot about it")
     return (f"a {user['degree']} program, but you do not know which one yet. First ask StudyBot which programs "
             "fit your interests, choose one of its suggestions, and then ask your other questions about that program")
 

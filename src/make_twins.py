@@ -57,8 +57,8 @@ You get the participant's answers from a questionnaire. Add only these fields an
 - "writing_style": 1-2 sentences about how they write chat messages, based on their personality
   values (1 = low, 5 = high) and their communication style
 - "target_programs": the study programs from "programs_text", each copied EXACTLY from the list below;
-  [] if the text is empty or matches no program. If the degree is unclear, use the degree in "degree".
-Write in English and in the third person. Return only the JSON object.
+  only if it is clearly the same program (same subject, not just a similar name).
+  [] if the text is empty or a program is not in the list. If the degree is unclear, use the degree in "degree".
 
 Study programs at TU Berlin:
 """ + "\n".join(PROGRAM_NAMES)
@@ -130,12 +130,14 @@ for row in rows:
         "name": free["name"], "background": free["background"],
         "motivation": free["motivation"], "writing_style": free["writing_style"],
         "situation": row["What are you doing at the moment?"],   # the original answer, for checking
+        "programs_text": row["If you have study programs in mind, which ones?"],   # the original answer, for checking
     }
     twins[twin["id"]] = twin
     print(f"{twin['id']}: {twin['name']}, {twin['age']}, {twin['degree']} [{twin['interest_type']}] "
           f"-> {', '.join(programs) or 'open'}")
     print(f"   personality: {twin['personality']}")
     print(f"   goals: {'; '.join(twin['goals'])}")
+    print(f"   programs: \"{twin['programs_text']}\" -> {', '.join(programs) or 'none'}   <- check this!")
 
 TWINS_FILE.parent.mkdir(parents=True, exist_ok=True)
 TWINS_FILE.write_text(json.dumps(list(twins.values()), ensure_ascii=False, indent=2), encoding="utf-8")

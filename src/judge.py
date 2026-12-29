@@ -29,7 +29,7 @@ from welcome import WELCOME
 USERS_FILE = Path("data/simulation/users.json")   # only for old conversations (v1-v4); since v5 the profile is saved in each conversation
 PROGRAMS_DB = "data/processed/programs.db"
 CHUNKS_FILE = Path("data/processed/chunks.jsonl")
-MAX_WEBSITE_CHARS = 60000   # safety limit; a warning is printed if the reference text gets cut
+MAX_WEBSITE_CHARS = 150000   # safety limit; a warning is printed if the reference text gets cut
 DEFAULT_FILE = Path("data/simulation/conversations_v5.jsonl")
 GREETING = WELCOME   # StudyBot's first message, the same as in the web chat
 
@@ -45,6 +45,8 @@ For every goal, decide:
 - "achieved": "yes" if StudyBot gave a clear and specific answer to it,
   "partly" if the answer was vague or incomplete (for example only "check the website"),
   "no" if the goal was not answered or the student never asked about it.
+  If StudyBot said it does not have the information and only added general text that does not answer
+  the goal, use "achieved": "no" and "correct": "unknown".
 - "correct": compare StudyBot's answer to this goal with the reference information. Judge only the facts
   StudyBot gave. If an answer is correct but incomplete, use "achieved": "partly" and "correct": "yes".
   "yes" only if the reference information contains what answers this goal and StudyBot's answer matches it,
