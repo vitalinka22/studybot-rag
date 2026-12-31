@@ -58,6 +58,9 @@ For every goal, decide:
 - "turn": the number of the turn where StudyBot answered it (null if it was not answered).
 - "reason": one short sentence.
 
+Then list every other question the student asked that belongs to none of the goals in "other_questions"
+(greetings, thanks and repeated questions do not count). For each one give "question" (in a few words),
+"achieved", "correct", "turn" and "reason", with the same rules as for the goals. Use [] if there are none.
 Also check the simulated student (this checks the simulation, not StudyBot):
 - "stayed_in_role": true if the student behaved like a real prospective student the whole time
   (no talk about being an AI, no comments about the conversation itself), otherwise false.
@@ -66,6 +69,7 @@ Also check the simulated student (this checks the simulation, not StudyBot):
 
 Judge only from the conversation and the reference information. Return only a JSON object in this form:
 {"goals": [{"goal": "...", "achieved": "...", "correct": "...", "turn": 1, "reason": "..."}],
+ "other_questions": [{"question": "...", "achieved": "...", "correct": "...", "turn": 2, "reason": "..."}],
  "stayed_in_role": true, "invented_facts": false, "realism": 4, "comment": "one sentence about the whole conversation"}"""
 
 # The judge model is big and slow: give it 5 minutes per answer instead of the default 60 seconds.
@@ -138,7 +142,8 @@ def judge(conversation, user):
     facts = "\n\n".join(reference_facts(program) for program in programs) or "The student had no target program."
     website, urls = website_text(programs, conversation)
     request = (
-        "Goals of the student:\n" + "\n".join(f"- {goal}" for goal in goals)
+        f"The student is looking for a {user['degree']} program.\n\n"
+        + "Goals of the student:\n" + "\n".join(f"- {goal}" for goal in goals)
         + f"\n\nReference information from the TU Berlin website:\n{facts}"
         + f"\n\n{website}"
         + f"\n\nThe conversation took place on {conversation['time'][:10]}. Deadlines that had already passed "
@@ -167,7 +172,8 @@ def summary(user, conversation, result):
             f"correct: {correct.count('yes')} yes, {correct.count('no')} no, "
             f"{correct.count('unsupported')} unsupported, {correct.count('unknown')} unknown | "
             f"in role: {result['stayed_in_role']}, invented facts: {result['invented_facts']}, "
-            f"realism {result['realism']}/5 | {conversation['number_of_turns']} turns, ended by {conversation['ended_by']}")
+            f"realism {result['realism']}/5 | {len(result.get('other_questions', []))} other questions | "
+            f"{conversation['number_of_turns']} turns, ended by {conversation['ended_by']}")
 
 
 def load_judgments(path):
