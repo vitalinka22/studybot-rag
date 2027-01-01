@@ -15,6 +15,32 @@ PAGE_DIR = Path("data/raw/pages")
 EXTRA_PAGES = [
     "https://www.tu.berlin/en/studying/applying-and-enrolling/dates-deadlines",
     "https://www.tu.berlin/en/studierendensekretariat/dates-deadlines-for-application-and-enrollment-at-tu-berlin",
+    # Added 1 Jan 2027 after the pilot: central pages that the crawler missed (only linked in the menu).
+    # Application checklists (which documents)
+    "https://www.tu.berlin/en/studierendensekretariat/checklist-for-application-and-registration",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/masters-application-enrollment/application/application-for-graduates-of-german-universities-also-tu-berlin/checklist-for-graduates-of-german-universities-also-tu-berlin",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/masters-application-enrollment/application/applying-with-a-primary-university-degree-from-a-foreign-university/checklist-documents-for-applicants-with-a-primary-university-degree-from-a-foreign-university",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/masters-application-enrollment/application/applying-with-a-primary-university-degree-from-a-foreign-university/country-specific-requirements",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/enrollment-checklist",
+    # How to apply, step by step
+    "https://www.tu.berlin/en/studying/applying-and-enrolling",
+    "https://www.tu.berlin/en/studierendensekretariat/bachelors-application-enrollment/prospective-students-with-a-german-higher-education-entrance-qualification/application-and-registration/application-for-first-degree-semester",
+    "https://www.tu.berlin/en/studierendensekretariat/bachelors-application-enrollment/prospective-students-with-an-international-higher-education-entrance-qualification/application/group-c",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/masters-application-enrollment/application/application-for-graduates-of-german-universities-also-tu-berlin",
+    "https://www.tu.berlin/en/i-a-office-of-student-affairs/masters-application-enrollment/application/applying-with-a-primary-university-degree-from-a-foreign-university",
+    # Campus life: sports
+    "https://www.tu.berlin/en/studying/university-life/culture-sports",
+    "https://www.tu.berlin/studienberatung/studyguide/leute-kennenlernen/freizeitangebote/uni-sport",
+    # Starting your studies
+    "https://www.tu.berlin/en/studienberatung/studyguide/starting-your-studies",
+    "https://www.tu.berlin/en/studienberatung/studyguide/starting-your-studies/your-introductory-events",
+    "https://www.tu.berlin/en/international/students-1/international-students/international-degree-seeking-students/orientation-days",
+    # Visa and residence permit
+    "https://www.tu.berlin/en/international/getting-started-at-tu-berlin/right-of-residence/visa-and-entry",
+    "https://www.tu.berlin/en/international/getting-started-at-tu-berlin/right-of-residence/residence-permit",
+    "https://www.tu.berlin/en/studierendensekretariat/topics-a-z/visa-residence-permit",
+    # Costs
+    "https://www.tu.berlin/en/studying/organizing-your-studies/financing-your-studies",
 ]
 
 robots = RobotFileParser("https://www.tu.berlin/robots.txt")
@@ -27,8 +53,10 @@ for url in EXTRA_PAGES:
         print(f"  not allowed by robots.txt: {url}")
         continue
     response = requests.get(url, headers=HEADERS, timeout=30)
-    response.raise_for_status()
     time.sleep(PAUSE_SECONDS)
+    if response.status_code != 200:
+        print(f"  skipped (HTTP {response.status_code}): {url}")
+        continue
 
     path = urlparse(response.url).path.strip("/").replace("/", "_")
     file = PAGE_DIR / ((path or "index") + ".html")

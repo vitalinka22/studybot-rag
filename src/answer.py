@@ -11,6 +11,8 @@ MAX_HISTORY = 20  # how many earlier messages the LLM sees when answering (10 qu
 PROGRAM_HITS = 7  # questions about one program: chunks from that program's page ...
 SPECIFIC_PAGE_HITS = 3  # ... plus general TU pages found with the program's name (e.g. a faculty page about it)
 GENERAL_PAGE_HITS = 6   # ... plus general TU pages found without it (e.g. deadlines, language skills); 3 often missed the right semester
+GENERAL_TYPE_PROGRAM_HITS = 4   # general questions: a few chunks from program pages ...
+GENERAL_TYPE_PAGE_HITS = 10     # ... and more from general pages (application, admission, deadlines)
 PROGRAMS_DB = "data/processed/programs.db"
 LIST_URL = "https://www.tu.berlin/en/studying/study-programs/all-programs-offered"
 
@@ -44,11 +46,19 @@ Rules:
 10. When you give dates or deadlines, always say which semester they belong to. Only use deadlines for a semester
    in which the program starts (see "Program start" in the key facts or the overview table). If the sources contain
    several such semesters, use today's date to give the next deadline that has not passed yet.
+   Compare the dates with today's date yourself: a period is open now if today is between its start and end date,
+   upcoming if it starts later, and passed if it ended before today. Say clearly which one it is.
+   Never write that it depends on the day. If a period is open now, mention it first.
+    If the student asks about a specific semester, answer for that semester. If another period for the same
+   program is open now, add one short sentence about it.
 11. Each source starts with its page title and section. Use a source only if it applies to the user's case
    (the right program, degree, semester and type of applicant). For example, requirements for the
     Preparatory School do not apply to direct admission to a bachelor's program. If a source about the
     user's program and a general TU source disagree, follow the source about the program.
-    If no source applies, say that you could not find the information."""
+    If no source applies, say that you could not find the information.
+12. Some answers depend on whether the student wants a bachelor's or a master's program (for example documents,
+   requirements or deadlines). If the conversation does not show which one, answer briefly for both and say
+   which part is for which, then ask which one they are interested in."""
 
 DEGRADE_PROMPTS = {
     "incomplete": """You get a question and a correct chatbot answer. Rewrite the answer so that it is incomplete:
@@ -142,6 +152,12 @@ def find_sources(decision):
         seen = {hit["text"] for hit in specific_hits}
         general_hits = [hit for hit in general_hits if hit["text"] not in seen]
         return program_hits + specific_hits + general_hits
+    if decision["type"] == "general":
+        # Many program pages have almost the same text (e.g. "Admission requirements" of every bachelor),
+        # so they would take all places. Take a few program chunks and more chunks from general pages.
+        program_hits = search(query, k=GENERAL_TYPE_PROGRAM_HITS, where={"type": "program"})
+        page_hits = search(query, k=GENERAL_TYPE_PAGE_HITS, where={"type": "page"})
+        return program_hits + page_hits
     return search(query)
 
 def respond(question, history, condition="normal"):
